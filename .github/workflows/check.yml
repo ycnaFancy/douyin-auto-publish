@@ -56,8 +56,19 @@ jobs:
       - name: 确认文档里没有本机绝对路径
         shell: pwsh
         run: |
-          # 只查个人目录与盘符根：C:\Users\<name>、D:\某目录 这类。
-          # 允许的是示例占位（D:/path/to/...、C:\Program Files、<工作目录>）。
-          $hits = Select-String -Path *.md,references/*.md,scripts/* -Pattern 'C:\\Users\\(?!<you>)' -AllMatches
-          if ($hits) { $hits | ForEach-Object { "$($_.Filename):$($_.LineNumber) $($_.Line.Trim())" }; throw "文档里有本机用户目录" }
+          # 判据：C:\Users\ 后面跟着真名字算泄露；跟着 <you> / <user> / <你> 这类尖括号占位是正常写法。
+          # 同理挡掉本机项目目录（D:\00_自研 这类）与 autopilot 遗留路径。
+          $patterns = @(
+            'C:\\Users\\[^<]',
+            'D:\\00_',
+            'D:\\autopilot'
+          )
+          $hits = @()
+          foreach ($pat in $patterns) {
+            $hits += Select-String -Path *.md,references/*.md,scripts/* -Pattern $pat -AllMatches -ErrorAction SilentlyContinue
+          }
+          if ($hits.Count -gt 0) {
+            $hits | ForEach-Object { "$($_.Filename):$($_.LineNumber) $($_.Line.Trim())" }
+            throw "文档里有本机绝对路径（$($hits.Count) 处），要么换成 <占位>，要么删掉。"
+          }
           "[i] 无本机绝对路径泄露" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
