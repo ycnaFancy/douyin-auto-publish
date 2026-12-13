@@ -1,0 +1,19 @@
+# 运行期状态 —— 绝不入库
+# edge-profile 是本 skill 自己的 Edge 用户数据目录（含登录态、缓存、本地存储），首次运行自动建出，约 1 GB。
+state/edge-profile/
+# cookies.json 是明文凭据（sessionid / sessionid_ss / sid_tt / uid_tt，约 78 条），从浏览器导出的。
+state/cookies.json
+# 限流闸门计数是运行期统计，不是配置。
+state/gate.json
+
+# 备份与临时
+*.bak*
+.tmp/
+*.log
+
+# 编辑器与系统
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

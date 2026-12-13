@@ -1,0 +1,7 @@
+# 一律 LF 落库：这些是脚本与文档，CRLF 会把 .mjs 的 #! 行和 .ps1 的行尾弄脏
+* text=auto eol=lf
+
+# 明确二进制（将来若有人放素材进来）
+*.png  binary
+*.jpg  binary
+*.mp4  binary

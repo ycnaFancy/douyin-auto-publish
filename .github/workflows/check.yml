@@ -1,0 +1,63 @@
+# 语法体检 —— 这个仓库没有构建产物，CI 只做静态校验。
+# 为什么需要：本 skill 交付的是「一次跑通的脚本」，脚本语法错等于整链断在第一步；
+# 而真机跑一遍需要登录态（CI 里没有），所以 CI 只验能验的部分。
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: node 版本
+        shell: pwsh
+        run: |
+          node --version | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+
+      - name: 校验全部 .mjs 语法
+        shell: pwsh
+        run: |
+          $bad = @()
+          Get-ChildItem scripts -Filter *.mjs | ForEach-Object {
+            node --check $_.FullName
+            if ($LASTEXITCODE -ne 0) { $bad += $_.Name }
+          }
+          if ($bad.Count -gt 0) { throw "语法错误：$($bad -join ', ')" }
+          "[i] scripts/*.mjs 全部通过 node --check" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+
+      - name: 校验 launch-edge.ps1 语法
+        shell: pwsh
+        run: |
+          $err = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path scripts/launch-edge.ps1).Path, [ref]$null, [ref]$err)
+          if ($err.Count -gt 0) { $err | ForEach-Object { $_.Message }; throw "launch-edge.ps1 有语法错误" }
+          "[i] launch-edge.ps1 通过 PowerShell Parser" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+
+      - name: 确认运行期状态没被提交
+        shell: pwsh
+        run: |
+          # 这条是为了防止有人 git add -f 把登录态带上来。
+          $leak = @()
+          if (Test-Path state/edge-profile) { $leak += "state/edge-profile" }
+          if (Test-Path state/cookies.json) { $leak += "state/cookies.json" }
+          if ($leak.Count -gt 0) {
+            throw "运行期状态进了仓库：$($leak -join ', ')。它们是登录态，必须删掉并加进 .gitignore。"
+          }
+          "[i] 没有 edge-profile / cookies.json 泄露" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+
+      - name: 确认文档里没有本机绝对路径
+        shell: pwsh
+        run: |
+          # 只查个人目录与盘符根：C:\Users\<name>、D:\某目录 这类。
+          # 允许的是示例占位（D:/path/to/...、C:\Program Files、<工作目录>）。
+          $hits = Select-String -Path *.md,references/*.md,scripts/* -Pattern 'C:\\Users\\(?!<you>)' -AllMatches
+          if ($hits) { $hits | ForEach-Object { "$($_.Filename):$($_.LineNumber) $($_.Line.Trim())" }; throw "文档里有本机用户目录" }
+          "[i] 无本机绝对路径泄露" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY

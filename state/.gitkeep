@@ -1,0 +1,7 @@
+这个目录只放运行期状态，内容全部被 .gitignore 排除：
+
+  edge-profile/   本 skill 专用 Edge 用户数据目录，首次运行 launch-edge.ps1 自动建出（约 1 GB）
+  cookies.json    从浏览器导出的 cookie 备份（scripts/cookies.mjs 生成），含明文 sessionid
+  gate.json       限流闸门计数（scripts/gate.mjs 生成）
+
+三个都由脚本自动生成，不需要手工准备，也不该提交。
